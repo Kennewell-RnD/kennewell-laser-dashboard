@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kennewell — Laser Engraving Operations</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --k-black:#0A0A0A;--k-dark:#111111;--k-surface:#1A1A1A;--k-panel:#202020;
+  --k-border:#2A2A2A;--k-border-lit:#3A3A3A;--k-gold:#F0A500;--k-gold-dim:#B87D00;
+  --k-gold-glow:rgba(240,165,0,0.15);--k-silver:#8A8A8A;--k-silver-light:#C8C4BE;
+  --k-white:#F0EDE8;--k-muted:#666;--k-text:#DEDAD4;--k-text-dim:#888580;
+  --k-green:#22C55E;--k-red:#EF4444;--k-amber:#F59E0B;
+  --glass:rgba(255,255,255,0.03);--glass-border:rgba(255,255,255,0.08);
+}
+html,body{height:100%;background:var(--k-black);color:var(--k-text);font-family:'Barlow',sans-serif;font-size:15px;line-height:1.6;overflow:hidden}
+.topbar{background:var(--k-dark);border-bottom:1px solid var(--k-border);padding:0 24px;height:70px;display:flex;align-items:center;justify-content:space-between;position:relative;flex-shrink:0}
+.topbar::after{content:'';position:absolute;bottom:0;left:0;right:0;height:2px;background:linear-gradient(90deg,var(--k-gold) 0%,rgba(240,165,0,0.3) 50%,transparent 100%)}
+.brand{display:flex;align-items:center;gap:20px}
+.brand img{height:36px;width:auto}
+.brand-divider{width:1px;height:36px;background:var(--k-border-lit);margin:0 4px}
+.brand-module{font-family:'Barlow Condensed',sans-serif;font-size:18px;font-weight:600;letter-spacing:3px;text-transform:uppercase;color:var(--k-gold-dim)}
+.topbar-right{display:flex;align-items:center;gap:24px}
+.live-indicator{display:flex;align-items:center;gap:8px}
+.live-dot{width:9px;height:9px;border-radius:50%;background:var(--k-green);box-shadow:0 0 8px var(--k-green);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{box-shadow:0 0 6px var(--k-green)}50%{box-shadow:0 0 16px var(--k-green)}}
+.live-text{font-size:13px;letter-spacing:2px;text-transform:uppercase;color:var(--k-green);font-weight:600}
+.new-badge{background:var(--k-gold);color:var(--k-black);font-size:13px;font-weight:700;padding:5px 12px;border-radius:3px;font-family:'Barlow Condensed',sans-serif;letter-spacing:1px;display:none}
+.clock{font-family:'Barlow Condensed',sans-serif;font-size:20px;font-weight:600;color:var(--k-silver-light);letter-spacing:3px}
+.layout{display:grid;grid-template-columns:320px 1fr;height:calc(100vh - 70px)}
+.sidebar{background:var(--k-dark);border-right:1px solid var(--k-border);display:flex;flex-direction:column;overflow:hidden}
+.sidebar-header{padding:14px 16px;border-bottom:1px solid var(--k-border);display:flex;align-items:center;justify-content:space-between;flex-shrink:0}
+.sidebar-title{font-family:'Barlow Condensed',sans-serif;font-size:15px;font-weight:600;letter-spacing:2px;text-transform:uppercase;color:var(--k-silver)}
+.filter-row{display:flex;gap:5px}
+.filter-btn{font-size:11px;padding:4px 10px;border-radius:2px;border:1px solid var(--k-border-lit);background:transparent;color:var(--k-muted);cursor:pointer;font-family:'Barlow Condensed',sans-serif;letter-spacing:1px;text-transform:uppercase;font-weight:600;transition:all .15s}
+.filter-btn.active{background:var(--k-gold);color:var(--k-black);border-color:var(--k-gold)}
+.filter-btn:hover:not(.active){border-color:var(--k-silver);color:var(--k-silver-light)}
+.order-list{flex:1;overflow-y:auto}
+.order-card{padding:14px 16px;border-bottom:1px solid var(--k-border);cursor:pointer;transition:background .1s;position:relative}
+.order-card:hover{background:rgba(255,255,255,0.025)}
+.order-card.selected{background:var(--k-gold-glow);border-left:3px solid var(--k-gold)}
+.order-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}
+.order-num{font-family:'Barlow Condensed',sans-serif;font-size:17px;font-weight:700;color:var(--k-white);letter-spacing:1px}
+.order-card.selected .order-num{color:var(--k-gold)}
+.order-time{font-size:12px;color:var(--k-text-dim)}
+.order-customer{font-size:13px;color:var(--k-silver);margin-bottom:7px}
+.tag-row{display:flex;gap:5px;flex-wrap:wrap}
+.tag{font-size:11px;padding:3px 8px;border-radius:2px;font-family:'Barlow Condensed',sans-serif;letter-spacing:.5px;font-weight:600;text-transform:uppercase}
+.tag.new{background:rgba(245,158,11,.2);color:#FBBF24;border:1px solid rgba(245,158,11,.4)}
+.tag.processing{background:rgba(240,165,0,.15);color:var(--k-gold);border:1px solid rgba(240,165,0,.35)}
+.tag.done{background:rgba(138,138,138,.12);color:var(--k-silver);border:1px solid var(--k-border-lit)}
+.tag.file{background:rgba(34,197,94,.15);color:#4ADE80;border:1px solid rgba(34,197,94,.35)}
+.tag.nofile{background:rgba(239,68,68,.12);color:#F87171;border:1px solid rgba(239,68,68,.3)}
+.state-msg{padding:40px;text-align:center;font-family:'Barlow Condensed',sans-serif;font-size:13px;letter-spacing:2px;text-transform:uppercase;color:var(--k-muted)}
+.main{background:var(--k-surface);overflow-y:auto;padding:24px}
+.empty-state{display:flex;align-items:center;justify-content:center;height:100%;font-family:'Barlow Condensed',sans-serif;font-size:15px;letter-spacing:2px;text-transform:uppercase;color:var(--k-muted)}
+.alert-bar{background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.35);border-radius:4px;padding:11px 16px;margin-bottom:14px;display:flex;align-items:center;justify-content:space-between}
+.alert-text{font-size:13px;color:#FBBF24;font-family:'Barlow Condensed',sans-serif;letter-spacing:1px;text-transform:uppercase;font-weight:600}
+.alert-btn{font-size:12px;padding:6px 14px;border-radius:3px;border:1px solid rgba(245,158,11,.5);background:rgba(245,158,11,.1);color:#FBBF24;cursor:pointer;font-family:'Barlow Condensed',sans-serif;letter-spacing:1px;text-transform:uppercase;font-weight:700;transition:all .15s}
+.alert-btn:hover{background:rgba(245,158,11,.2)}
+.main-header{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:18px;padding-bottom:16px;border-bottom:1px solid var(--k-border)}
+.main-order-id{font-family:'Barlow Condensed',sans-serif;font-size:30px;font-weight:700;color:var(--k-gold);letter-spacing:2px}
+.main-customer{font-size:15px;color:var(--k-silver);margin-top:3px}
+.main-product{font-size:13px;color:var(--k-text-dim);margin-top:2px}
+.status-select{font-size:12px;padding:8px 12px;border-radius:3px;border:1px solid var(--k-border-lit);background:var(--k-panel);color:var(--k-text);cursor:pointer;font-family:'Barlow Condensed',sans-serif;letter-spacing:1px;text-transform:uppercase;font-weight:600}
+.section{background:var(--glass);border:1px solid var(--glass-border);border-radius:4px;padding:16px 18px;margin-bottom:14px}
+.section-label{font-family:'Barlow Condensed',sans-serif;font-size:12px;font-weight:700;letter-spacing:3px;text-transform:uppercase;color:var(--k-gold-dim);margin-bottom:14px;display:flex;align-items:center;gap:10px}
+.section-label::after{content:'';flex:1;height:1px;background:var(--k-border)}
+.detail-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.detail-key{font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:var(--k-text-dim);margin-bottom:4px;font-weight:600}
+.detail-val{font-size:16px;color:var(--k-white);font-weight:500}
+.notes-box{background:var(--k-panel);border:1px solid var(--k-border-lit);border-radius:3px;padding:12px 14px;font-size:14px;color:var(--k-silver-light);margin-top:10px;line-height:1.6;font-style:italic}
+.file-row{display:flex;align-items:center;gap:14px;background:var(--k-panel);border:1px solid rgba(34,197,94,.25);border-radius:3px;padding:12px 16px}
+.file-ext{font-family:'Barlow Condensed',sans-serif;font-size:14px;font-weight:700;letter-spacing:1px;color:#4ADE80;background:rgba(34,197,94,.12);border:1px solid rgba(34,197,94,.25);border-radius:2px;padding:5px 10px;flex-shrink:0}
+.file-info{flex:1;min-width:0}
+.file-name{font-size:14px;color:var(--k-white);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.file-sub{font-size:12px;color:var(--k-text-dim);margin-top:2px}
+.file-btns{display:flex;gap:8px;flex-shrink:0}
+.btn-ghost{font-size:12px;padding:7px 16px;border-radius:3px;border:1px solid var(--k-border-lit);background:transparent;color:var(--k-silver-light);cursor:pointer;font-family:'Barlow Condensed',sans-serif;letter-spacing:1px;text-transform:uppercase;font-weight:600;transition:all .15s;text-decoration:none;display:inline-block}
+.btn-ghost:hover{border-color:var(--k-gold);color:var(--k-gold)}
+.template-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.tmpl{background:var(--k-panel);border:1px solid var(--k-border-lit);border-radius:4px;padding:14px 12px;cursor:pointer;text-align:center;transition:all .15s;position:relative;overflow:hidden}
+.tmpl::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:transparent;transition:background .15s}
+.tmpl:hover{border-color:var(--k-silver);background:rgba(255,255,255,0.04)}
+.tmpl.selected{border-color:var(--k-gold);background:var(--k-gold-glow)}
+.tmpl.selected::before{background:var(--k-gold)}
+.tmpl-name{font-family:'Barlow Condensed',sans-serif;font-size:15px;font-weight:700;letter-spacing:1px;color:var(--k-silver-light);text-transform:uppercase;margin-bottom:4px}
+.tmpl.selected .tmpl-name{color:var(--k-gold)}
+.tmpl-sub{font-size:12px;color:var(--k-text-dim)}
+.tmpl-preset{font-size:10px;color:var(--k-muted);margin-top:3px;letter-spacing:.5px}
+.tmpl.selected .tmpl-sub{color:var(--k-gold-dim)}
+.tmpl.selected .tmpl-preset{color:var(--k-gold-dim)}
+.notes-area{width:100%;background:var(--k-panel);border:1px solid var(--k-border-lit);border-radius:3px;padding:12px 14px;font-size:14px;font-family:'Barlow',sans-serif;color:var(--k-text);resize:none;height:68px;outline:none;transition:border-color .15s}
+.notes-area:focus{border-color:var(--k-gold-dim)}
+.notes-area::placeholder{color:var(--k-muted)}
+.action-row{display:flex;gap:10px;margin-top:12px}
+.btn-fire{flex:1;padding:16px;border-radius:4px;border:none;background:var(--k-gold);color:#000;font-size:16px;font-weight:700;cursor:pointer;font-family:'Barlow Condensed',sans-serif;letter-spacing:2.5px;text-transform:uppercase;transition:all .15s}
+.btn-fire:hover:not(:disabled){background:#FFB800;box-shadow:0 0 24px rgba(240,165,0,0.4)}
+.btn-fire:disabled{background:#2A2A2A;color:#555;cursor:not-allowed}
+.btn-fire:active:not(:disabled){transform:scale(0.99)}
+.btn-done{padding:16px 22px;border-radius:4px;border:1px solid var(--k-border-lit);background:transparent;color:var(--k-silver-light);font-size:15px;cursor:pointer;font-family:'Barlow Condensed',sans-serif;letter-spacing:1.5px;text-transform:uppercase;font-weight:600;transition:all .15s}
+.btn-done:hover{border-color:var(--k-silver-light);color:var(--k-white);background:rgba(255,255,255,0.04)}
+.sent-bar{background:rgba(34,197,94,.1);border:1px solid rgba(34,197,94,.3);border-radius:4px;padding:12px 16px;margin-bottom:14px;font-family:'Barlow Condensed',sans-serif;font-size:13px;letter-spacing:1px;text-transform:uppercase;color:#4ADE80;font-weight:600}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand">
+    <img src="data:image/png;base64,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" alt="Kennewell">
+    <div class="brand-divider"></div>
+    <span class="brand-module">Laser Engraving Operations</span>
+  </div>
+  <div class="topbar-right">
+    <div class="live-indicator">
+      <div class="live-dot"></div>
+      <span class="live-text">Live</span>
+    </div>
+    <span class="new-badge" id="new-badge">NEW</span>
+    <span class="clock" id="clock"></span>
+  </div>
+</div>
+
+<div class="layout">
+  <div class="sidebar">
+    <div class="sidebar-header">
+      <span class="sidebar-title">Order Queue</span>
+      <div class="filter-row">
+        <button class="filter-btn active" onclick="filterOrders('all',this)">All</button>
+        <button class="filter-btn" onclick="filterOrders('new',this)">New</button>
+        <button class="filter-btn" onclick="filterOrders('processing',this)">Active</button>
+        <button class="filter-btn" onclick="filterOrders('done',this)">Done</button>
+      </div>
+    </div>
+    <div class="order-list" id="order-list">
+      <div class="state-msg">Loading orders...</div>
+    </div>
+  </div>
+  <div class="main" id="main-panel">
+    <div class="empty-state">Select an order to begin</div>
+  </div>
+</div>
+
+<script>
+const SUPA_URL='https://qtxirylzwyexuepifmpf.supabase.co';
+const SUPA_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InF0eGlyeWx6d3lleHVlcGlmbXBmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzYxMTY4MjgsImV4cCI6MjA5MTY5MjgyOH0.joHDVnDLB62NcoaU-pn9HTWJGlUhIVE53xw4xp1icnI';
+const HEADERS={'apikey':SUPA_KEY,'Authorization':`Bearer ${SUPA_KEY}`,'Content-Type':'application/json'};
+
+const TEMPLATES=[
+  {name:'SS Black',sub:'Black mark on stainless',preset:'Steel (Engraving)'},
+  {name:'SS Gold',sub:'Gold/amber on stainless',preset:'Steel (Annealing)'},
+  {name:'SS Blue',sub:'Blue mark on stainless',preset:'Blue'},
+  {name:'Aluminium',sub:'Standard aluminium mark',preset:'Aluminium Anodized'},
+  {name:'Deep Alum',sub:'Deep etch aluminium',preset:'Deep Aluminium'},
+  {name:'Galv Tag',sub:'Galvanised dog tag',preset:'BAE Galvanised Tag'},
+];
+
+let orders=[],selected=null,currentFilter='all';
+
+async function fetchOrders(){
+  try{
+    const res=await fetch(`${SUPA_URL}/rest/v1/orders?select=*&order=created_at.desc`,{headers:HEADERS});
+    if(!res.ok) throw new Error(`${res.status} ${res.statusText}`);
+    const data=await res.json();
+    if(Array.isArray(data)){
+      orders=data;
+      if(selected) selected=orders.find(o=>o.id===selected.id)||null;
+      renderList();updateBadge();
+    }
+  }catch(e){
+    document.getElementById('order-list').innerHTML=`<div class="state-msg">Error: ${e.message}</div>`;
+  }
+}
+
+async function patchOrder(id,fields){
+  await fetch(`${SUPA_URL}/rest/v1/orders?id=eq.${id}`,{
+    method:'PATCH',
+    headers:{...HEADERS,'Prefer':'return=minimal'},
+    body:JSON.stringify(fields)
+  });
+}
+
+function updateBadge(){
+  const n=orders.filter(o=>o.status==='new').length;
+  const el=document.getElementById('new-badge');
+  el.textContent=n+' NEW';el.style.display=n>0?'inline-block':'none';
+}
+
+function formatTime(ts){
+  if(!ts) return '';
+  const d=new Date(ts),now=new Date(),diff=now-d;
+  if(diff<86400000) return d.toLocaleTimeString('en-AU',{hour:'2-digit',minute:'2-digit'});
+  if(diff<172800000) return 'Yesterday';
+  return d.toLocaleDateString('en-AU',{day:'numeric',month:'short'});
+}
+
+function getExt(f){return f?f.split('.').pop().toUpperCase():'';}
+
+function filterOrders(f,btn){
+  currentFilter=f;
+  document.querySelectorAll('.filter-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');renderList();
+}
+
+function renderList(){
+  const list=document.getElementById('order-list');
+  const filtered=orders.filter(o=>currentFilter==='all'||o.status===currentFilter);
+  if(!filtered.length){list.innerHTML='<div class="state-msg">No orders</div>';return;}
+  list.innerHTML=filtered.map(o=>`
+    <div class="order-card${selected&&selected.id===o.id?' selected':''}" onclick="selectOrder(${o.id})">
+      <div class="order-top">
+        <span class="order-num">${o.shopify_order_id||'#—'}</span>
+        <span class="order-time">${formatTime(o.created_at)}</span>
+      </div>
+      <div class="order-customer">${o.customer_name||'Unknown'} &nbsp;·&nbsp; Qty ${o.quantity||'—'}</div>
+      <div class="tag-row">
+        <span class="tag ${o.status||'new'}">${o.status==='processing'?'Active':o.status==='done'?'Done':'New'}</span>
+        ${o.file_name?`<span class="tag file">${getExt(o.file_name)}</span>`:'<span class="tag nofile">No file</span>'}
+        ${o.template?`<span class="tag processing">${o.template}</span>`:''}
+      </div>
+    </div>
+  `).join('');
+}
+
+function selectOrder(id){
+  selected=orders.find(o=>o.id===id);
+  renderList();renderMain();
+}
+
+async function setTemplate(name){
+  if(!selected) return;
+  selected.template=selected.template===name?null:name;
+  await patchOrder(selected.id,{template:selected.template});
+  renderMain();renderList();
+}
+
+async function setStatus(val){
+  if(!selected) return;
+  selected.status=val;
+  await patchOrder(selected.id,{status:val});
+  updateBadge();renderList();renderMain();
+}
+
+async function saveNotes(val){
+  if(!selected) return;
+  selected.workshop_notes=val;
+  await patchOrder(selected.id,{workshop_notes:val});
+}
+
+function renderMain(){
+  const panel=document.getElementById('main-panel');
+  if(!selected){panel.innerHTML='<div class="empty-state">Select an order to begin</div>';return;}
+  const o=selected;
+  const tmpl=TEMPLATES.find(t=>t.name===o.template);
+  panel.innerHTML=`
+    ${o.status==='new'?`<div class="alert-bar"><span class="alert-text">Unactioned — new order</span><button class="alert-btn" onclick="setStatus('processing')">Start job</button></div>`:''}
+    <div class="main-header">
+      <div>
+        <div class="main-order-id">${o.shopify_order_id||'#—'}</div>
+        <div class="main-customer">${o.customer_name||'—'} &nbsp;·&nbsp; ${o.customer_email||'—'}</div>
+        <div class="main-product">${o.product||'—'} &nbsp;·&nbsp; Qty ${o.quantity||'—'} &nbsp;·&nbsp; ${formatTime(o.created_at)}</div>
+      </div>
+      <select class="status-select" onchange="setStatus(this.value)">
+        <option value="new"${o.status==='new'?' selected':''}>New</option>
+        <option value="processing"${o.status==='processing'?' selected':''}>Active</option>
+        <option value="done"${o.status==='done'?' selected':''}>Done</option>
+      </select>
+    </div>
+    <div class="section">
+      <div class="section-label">Order details</div>
+      <div class="detail-grid">
+        <div><div class="detail-key">Customer</div><div class="detail-val">${o.customer_name||'—'}</div></div>
+        <div><div class="detail-key">Order ID</div><div class="detail-val">${o.shopify_order_id||'—'}</div></div>
+        <div><div class="detail-key">Product</div><div class="detail-val">${o.product||'—'}</div></div>
+        <div><div class="detail-key">Quantity</div><div class="detail-val">${o.quantity||'—'} units</div></div>
+      </div>
+      ${o.customer_notes?`<div class="notes-box">"${o.customer_notes}"</div>`:''}
+    </div>
+    <div class="section">
+      <div class="section-label">Design file</div>
+      ${o.file_name?`
+        <div class="file-row">
+          <span class="file-ext">${getExt(o.file_name)}</span>
+          <div class="file-info">
+            <div class="file-name">${o.file_name}</div>
+            <div class="file-sub">Customer uploaded file</div>
+          </div>
+          <div class="file-btns">
+            ${o.file_url?`<a class="btn-ghost" href="${o.file_url}" target="_blank">Download</a>`:''}
+            ${o.file_url?`<a class="btn-ghost" href="${o.file_url}" download="${o.shopify_order_id}_${o.file_name}">Save to PC</a>`:''}
+          </div>
+        </div>
+      `:`<div style="font-size:13px;color:var(--k-text-dim);font-family:'Barlow Condensed',sans-serif;letter-spacing:1px;text-transform:uppercase">No file — text instructions only</div>`}
+    </div>
+    <div class="section">
+      <div class="section-label">Laser template — SpeedMark preset</div>
+      <div class="template-grid">
+        ${TEMPLATES.map(t=>`
+          <div class="tmpl${o.template===t.name?' selected':''}" onclick="setTemplate('${t.name}')">
+            <div class="tmpl-name">${t.name}</div>
+            <div class="tmpl-sub">${t.sub}</div>
+            <div class="tmpl-preset">${t.preset}</div>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+    <div class="section">
+      <div class="section-label">Workshop notes</div>
+      <textarea class="notes-area" placeholder="Internal notes for the team..." onchange="saveNotes(this.value)">${o.workshop_notes||''}</textarea>
+      <div class="action-row">
+        <button class="btn-fire" id="fire-btn" ${!o.template?'disabled':''} onclick="sendToLaser()">
+          ${o.template?`Fire — ${o.template} · ${tmpl?tmpl.preset:''}` :'Select a template to continue'}
+        </button>
+        <button class="btn-done" onclick="setStatus('done')">Mark done</button>
+      </div>
+    </div>
+  `;
+}
+
+function sendToLaser(){
+  if(!selected||!selected.template) return;
+  const o=selected;
+  const tmpl=TEMPLATES.find(t=>t.name===o.template);
+
+  // Build job instruction file content
+  const jobContent=[
+    'KENNEWELL LASER JOB',
+    '==================',
+    `Order:     ${o.shopify_order_id}`,
+    `Customer:  ${o.customer_name}`,
+    `Product:   ${o.product}`,
+    `Quantity:  ${o.quantity}`,
+    `Template:  ${o.template}`,
+    `Preset:    ${tmpl?tmpl.preset:''}`,
+    `File:      ${o.file_name||'No file — text only'}`,
+    `Notes:     ${o.customer_notes||'None'}`,
+    `Workshop:  ${o.workshop_notes||'None'}`,
+    '',
+    'SpeedMark Instructions:',
+    `1. Open SpeedMark preset: "${tmpl?tmpl.preset:''}"`,
+    `2. Import customer file: ${o.file_name||'N/A'}`,
+    '3. Position item and verify preview',
+    '4. Press Execute to mark',
+  ].join('\n');
+
+  // Download job instruction file
+  const blob=new Blob([jobContent],{type:'text/plain'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url;
+  a.download=`${o.shopify_order_id}_JOB.txt`;
+  a.click();
+  URL.revokeObjectURL(url);
+
+  // Also trigger file download if available
+  if(o.file_url){
+    setTimeout(()=>{
+      const b=document.createElement('a');
+      b.href=o.file_url;
+      b.download=`${o.shopify_order_id}_${o.file_name}`;
+      b.target='_blank';
+      b.click();
+    },500);
+  }
+
+  // Update button state
+  const btn=document.getElementById('fire-btn');
+  btn.textContent='Files downloaded — open in SpeedMark';
+  btn.disabled=true;
+  btn.style.background='#22C55E';
+  btn.style.color='#000';
+
+  // Mark as processing
+  setStatus('processing');
+}
+
+function tick(){
+  document.getElementById('clock').textContent=new Date().toLocaleTimeString('en-AU',{hour:'2-digit',minute:'2-digit',hour12:false});
+}
+tick();setInterval(tick,10000);
+fetchOrders();setInterval(fetchOrders,30000);
+</script>
+</body>
+</html>
