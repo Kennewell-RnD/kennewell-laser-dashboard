@@ -245,6 +245,7 @@ html,body{height:100%;background:var(--k-black);color:var(--k-text);font-family:
 
   <div class="tab-bar">
     <div class="tab active" onclick="switchTab('orders',this)">Orders</div>
+    <div class="tab" onclick="switchTab('done',this)">Done</div>
     <div class="tab" onclick="switchTab('log',this)">User log</div>
     <div class="tab" id="admin-tab" style="display:none" onclick="switchTab('admin',this)">Admin</div>
   </div>
@@ -256,10 +257,9 @@ html,body{height:100%;background:var(--k-black);color:var(--k-text);font-family:
         <div class="sidebar-top">
           <span class="sidebar-title">Order Queue</span>
           <div class="filter-row">
-            <button class="filter-btn active" onclick="filterOrders('all',this)">All</button>
-            <button class="filter-btn" onclick="filterOrders('new',this)">New</button>
+            <button class="filter-btn" onclick="filterOrders('all',this)">All</button>
+            <button class="filter-btn active" onclick="filterOrders('new',this)">New</button>
             <button class="filter-btn" onclick="filterOrders('processing',this)">Active</button>
-            <button class="filter-btn" onclick="filterOrders('done',this)">Done</button>
           </div>
         </div>
         <input class="search-box" type="text" placeholder="Search customer or order..." oninput="searchOrders(this.value)">
@@ -270,6 +270,9 @@ html,body{height:100%;background:var(--k-black);color:var(--k-text);font-family:
     <!-- TAB CONTENT -->
     <div id="tab-orders" style="display:flex;flex-direction:column;overflow:hidden;flex:1">
       <div class="main" id="main-panel"><div class="empty-state">Select an order to begin</div></div>
+    </div>
+    <div id="tab-done" style="display:none;flex:1;overflow:hidden">
+      <div class="main" id="done-panel"><div class="empty-state">No completed orders</div></div>
     </div>
     <div id="tab-log" style="display:none;flex:1;overflow:hidden">
       <div class="log-panel">
@@ -311,7 +314,7 @@ const TEMPLATES=[
   {name:'Galv Tag',sub:'Galvanised dog tag',preset:'BAE Galvanised Tag'},
 ];
 
-let orders=[],selected=null,currentFilter='all',searchTerm='',currentUser=null,isAdmin=false,activityLog=[];
+let orders=[],selected=null,currentFilter='new',searchTerm='',currentUser=null,isAdmin=false,activityLog=[];
 let staffList=JSON.parse(localStorage.getItem('kennewell_staff')||'["Brett","Mitchell","Phong","Ben","Damien","Darren","Klose","Orlando","Jamie","Indiyah","Tahlia"]');
 let modalCallback=null;
 
@@ -380,8 +383,10 @@ function switchTab(tab,el){
   document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
   el.classList.add('active');
   document.getElementById('tab-orders').style.display=tab==='orders'?'flex':'none';
+  document.getElementById('tab-done').style.display=tab==='done'?'flex':'none';
   document.getElementById('tab-log').style.display=tab==='log'?'flex':'none';
   document.getElementById('tab-admin').style.display=tab==='admin'?'flex':'none';
+  if(tab==='done') renderDone();
   if(tab==='log') renderLog();
   if(tab==='admin') renderAdminUsers();
 }
@@ -443,7 +448,7 @@ function searchOrders(val){searchTerm=val.toLowerCase();renderList();}
 
 function getFiltered(){
   return orders.filter(o=>{
-    const matchFilter=currentFilter==='all'||o.status===currentFilter;
+    const matchFilter=currentFilter==='all'?o.status!=='done':o.status===currentFilter;
     const matchSearch=!searchTerm||
       (o.customer_name||'').toLowerCase().includes(searchTerm)||
       (o.shopify_order_id||'').toLowerCase().includes(searchTerm);
@@ -610,6 +615,29 @@ function sendToLaser(){
   btn.disabled=true;btn.style.background='#22C55E';btn.style.color='#000';
   logAction(o,'fired',o.template);
   setStatus('processing');
+}
+
+// DONE TAB
+function renderDone(){
+  const panel=document.getElementById('done-panel');
+  const done=orders.filter(o=>o.status==='done');
+  if(!done.length){panel.innerHTML='<div class="empty-state">No completed orders yet</div>';return;}
+  panel.innerHTML=done.map(o=>`
+    <div class="section" style="margin-bottom:12px">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+        <div>
+          <span style="font-family:'Barlow Condensed',sans-serif;font-size:20px;font-weight:700;color:var(--k-gold);letter-spacing:1px">${o.shopify_order_id||'#—'}</span>
+          <span style="font-size:13px;color:var(--k-silver);margin-left:12px">${o.customer_name||'—'} · Qty ${o.quantity||'—'}</span>
+        </div>
+        <span style="font-size:12px;color:var(--k-text-dim)">${formatTime(o.created_at)}</span>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;font-size:13px">
+        <div><div class="detail-key">Product</div><div style="color:var(--k-silver-light)">${o.product||'—'}</div></div>
+        <div><div class="detail-key">Template</div><div style="color:var(--k-silver-light)">${o.template||'—'}</div></div>
+        <div><div class="detail-key">Completed by</div><div style="color:var(--k-silver-light)">${o.actioned_by||'—'}</div></div>
+      </div>
+    </div>
+  `).join('');
 }
 
 // LOG TAB
